@@ -15,6 +15,8 @@ import uuid
 from pathlib import Path
 from datetime import datetime, timedelta
 
+from versions.orca_mass import read_filament_mass_g
+
 # Get version from directory name
 CURRENT_VERSION = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 
@@ -381,7 +383,7 @@ def get_data_from_orcaslicer_output(output_3mf_path: str) -> dict:
     total_time = time_to_minutes(total_time_raw) if total_time_raw else None
     first_layer_time = time_to_minutes(first_layer_raw) if first_layer_raw else None
 
-    return {
+    metadata = {
         "used_mm": used_mm,
         "used_cm3": used_cm3,
         "max_z": max_z,
@@ -391,6 +393,11 @@ def get_data_from_orcaslicer_output(output_3mf_path: str) -> dict:
         "total_time": total_time,
         "first_layer_time": first_layer_time
     }
+
+    used_g = read_filament_mass_g(gcode)
+    if used_g is not None:
+        metadata["used_g"] = used_g
+    return metadata
 
 
 def time_to_minutes(time_str):

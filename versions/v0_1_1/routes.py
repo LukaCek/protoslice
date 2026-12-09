@@ -9,6 +9,8 @@ import json
 import os
 import re
 
+from versions.orca_mass import read_filament_mass_g
+
 # Get version from directory name
 CURRENT_VERSION = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
 
@@ -127,6 +129,9 @@ def get_data_from_orcaslicer_output() -> dict:
                 "total_time": total_time,
                 "first_layer_time": first_layer_time
             }
+            used_g = read_filament_mass_g(gcode)
+            if used_g is not None:
+                return_data["used_g"] = used_g
             return return_data
 def time_to_minutes(time_str):
     hours = re.search(r"([0-9]+)h", time_str)
