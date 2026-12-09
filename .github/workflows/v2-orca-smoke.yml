@@ -10,6 +10,7 @@ on:
       - 'requirements.txt'
       - 'versions/v2/**'
       - 'app.py'
+      - 'templates/protoslice_v2.html'
       - '.github/workflows/v2-orca-smoke.yml'
   workflow_dispatch:
 

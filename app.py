@@ -1,4 +1,4 @@
-from flask import Flask, redirect
+from flask import Flask, redirect, url_for
 from versions.v0_1.routes import app as v0_1
 from versions.v0_1_1.routes import app as v0_1_1
 from versions.v0_1_2.routes import app as v0_1_2
@@ -17,7 +17,7 @@ app.register_blueprint(v2, url_prefix="/v2")
 
 @app.route("/")
 def index():
-    return redirect("/v0.1.3/")
+    return redirect(url_for("protoslice_v2.home"))
 
 @app.errorhandler(404)
 def page_not_found(e):
