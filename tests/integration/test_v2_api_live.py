@@ -41,3 +41,15 @@ def test_v2_slices_real_petg_cube_at_008(monkeypatch):
     assert result["profiles"]["quality"] == "extra_fine_008"
     assert result["metrics"]["used_g"] > 0
     assert result["metrics"]["total_time_min"] > 0
+
+
+def test_v2_browser_form_shows_real_mass_and_time():
+    with app.test_client() as client:
+        response = client.post("/v2/", data={
+            "stlFile": (io.BytesIO(CUBE.read_bytes()), "cube.stl"),
+            "quality": "extra_fine_008",
+        })
+    assert response.status_code == 200
+    assert 'id="slice-results"' in response.text
+    assert "3,70 g" in response.text
+    assert "58,1 min" in response.text

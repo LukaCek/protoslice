@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ProtoSlice V2</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #14213b; background: #edf2fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 39rem; margin: clamp(1.25rem, 8vw, 5rem) auto; padding: 0 1rem; }
+    .panel { background: white; border: 1px solid #d5deef; border-radius: 1rem; padding: clamp(1.1rem, 5vw, 2rem); }
+    .eyebrow { font-weight: 700; color: #244ba7; margin: 0; }
+    h1 { font-size: clamp(1.9rem, 7vw, 2.7rem); margin: .25rem 0 .45rem; line-height: 1.15; }
+    .muted, small { color: #44546c; }
+    form { display: grid; gap: .6rem; margin-top: 1.5rem; }
+    label { font-weight: 650; }
+    input, select, button { font: inherit; max-width: 100%; }
+    input, select { width: 100%; padding: .65rem; border: 1px solid #9aaccd; border-radius: .5rem; background: #fff; }
+    [hidden] { display: none !important; }
+    button { border: 0; border-radius: .55rem; padding: .8rem 1rem; background: #244ba7; color: white; font-weight: 700; cursor: pointer; margin-top: .55rem; }
+    button:disabled { opacity: .7; cursor: wait; }
+    :focus-visible { outline: 3px solid #244ba7; outline-offset: 3px; }
+    .notice { margin: 1rem 0 0; }
+    .error { background: #fff1ef; border: 1px solid #edb8b2; color: #8a261b; border-radius: .55rem; padding: .7rem; }
+    .results { margin: 1rem 0 0; padding: .85rem 1rem; border-radius: .6rem; background: #edf2fb; display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .75rem; }
+    dt { color: #44546c; } dd { margin: .25rem 0 0; font-size: 1.4rem; font-weight: 700; }
+    footer { margin-top: 1rem; font-size: .9rem; }
+    a { color: #244ba7; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="panel" aria-labelledby="title">
+      <p class="eyebrow">ProtoSlice V2</p>
+      <h1 id="title">Razreži model</h1>
+      <p class="muted">Naloži STL in preveri porabo filamenta ter ocenjeni čas tiska.</p>
+      <form method="post" enctype="multipart/form-data" id="slice-form">
+        <label for="stl">Datoteka STL</label>
+        <input id="stl" name="stlFile" type="file" accept=".stl" aria-describedby="stl-limit" required>
+        <small id="stl-limit">Največ 16 MiB</small>
+        <label for="quality">Kakovost</label>
+        <select id="quality" name="quality">
+          {% for id, filename in profiles.items() %}
+          <option value="{{ id }}"{% if selected == id %} selected{% endif %}>{{ filename.split(' @')[0].replace('.', ',') }}</option>
+          {% endfor %}
+        </select>
+        <small>Material: PETG · Tiskalnik: Bambu Lab P1S</small>
+        <button id="submit-slice" type="submit">Razreži STL</button>
+      </form>
+      <p class="notice" id="slice-status" role="status"></p>
+      {% if message %}<p class="notice error" role="alert">{{ message }}</p>{% endif %}
+      {% if result %}
+      <dl class="results" id="slice-results" aria-label="Rezultat rezanja">
+        <div><dt>Masa filamenta</dt><dd>{{ ('%.2f'|format(result.used_g)).replace('.', ',') }} g</dd></div>
+        <div><dt>Ocenjeni čas tiska</dt><dd>{{ ('%.1f'|format(result.total_time_min)).replace('.', ',') }} min</dd></div>
+      </dl>
+      {% endif %}
+      <footer><a href="/v0.1.3/">Stari obrazec v0.1.3</a></footer>
+    </section>
+  </main>
+  <script>
+    const form = document.getElementById('slice-form');
+    const button = document.getElementById('submit-slice');
+    const status = document.getElementById('slice-status');
+    form.addEventListener('submit', () => {
+      button.disabled = true;
+      button.textContent = 'Rezanje v teku…';
+      status.textContent = 'OrcaSlicer pripravlja model. Počakaj na rezultat.';
+      document.getElementById('slice-results')?.setAttribute('hidden', '');
+    });
+    window.addEventListener('pageshow', () => {
+      button.disabled = false;
+      button.textContent = 'Razreži STL';
+      status.textContent = '';
+    });
+  </script>
+</body>
+</html>

@@ -3,7 +3,7 @@ from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from flask import Blueprint, current_app, request
+from flask import Blueprint, current_app, render_template, request
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 
 from engine import SliceRequest, SlicingEngine, SlicingError
@@ -72,3 +72,29 @@ def slice_stl():
             return error(exc.code, "Slicing timed out", 504)
         current_app.logger.warning("ProtoSlice v2 engine failed (%s)", exc.code)
         return error("slicing_failed", "Could not slice this STL", 422)
+
+
+@app.route("/", methods=["GET", "POST"])
+def home():
+    result = None
+    message = None
+    status = 200
+    selected = "standard_020"
+    if request.method == "POST":
+        response = current_app.make_response(slice_stl())
+        status = response.status_code
+        payload = response.get_json()
+        if status == 200:
+            result = payload["metrics"]
+            selected = payload["profiles"]["quality"]
+        else:
+            code = payload["error"]["code"]
+            message = {
+                "invalid_input": "Izberi veljavno STL datoteko.",
+                "input_too_large": "Datoteka je prevelika. Največja velikost je 16 MiB.",
+                "unknown_profile": "Ta kakovost ni podprta. Izberi jo s seznama.",
+                "orca_timeout": "Rezanje je trajalo predolgo. Poskusi z manjšim modelom.",
+            }.get(code, "Modela ni bilo mogoče razrezati. Preveri datoteko in poskusi znova.")
+    return render_template(
+        "protoslice_v2.html", profiles=PROCESSES, selected=selected, result=result, message=message
+    ), status

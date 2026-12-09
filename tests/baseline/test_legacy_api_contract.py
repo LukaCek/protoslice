@@ -22,10 +22,10 @@ def client():
     return flask_app.test_client()
 
 
-def test_root_redirect_remains_legacy_v013(client):
+def test_root_redirect_opens_v2(client):
     response = client.get("/", follow_redirects=False)
     assert response.status_code in (301, 302, 307, 308)
-    assert response.headers["Location"].endswith("/v0.1.3/")
+    assert response.headers["Location"].endswith("/v2/")
 
 
 def test_missing_file_v013_is_structured_error(client):
