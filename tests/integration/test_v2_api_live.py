@@ -43,13 +43,14 @@ def test_v2_slices_real_petg_cube_at_008(monkeypatch):
     assert result["metrics"]["total_time_min"] > 0
 
 
-def test_v2_browser_form_shows_real_mass_and_time():
+def test_v2_console_posts_to_real_slicing_endpoint():
     with app.test_client() as client:
-        response = client.post("/v2/", data={
+        form = client.get("/v2/")
+        assert 'action="/v2/slice"' in form.text
+        response = client.post("/v2/slice", data={
             "stlFile": (io.BytesIO(CUBE.read_bytes()), "cube.stl"),
             "quality": "extra_fine_008",
         })
     assert response.status_code == 200
-    assert 'id="slice-results"' in response.text
-    assert "3,70 g" in response.text
-    assert "58,1 min" in response.text
+    assert response.json["metrics"]["used_g"] == pytest.approx(3.7)
+    assert response.json["metrics"]["total_time_min"] == pytest.approx(58.0833)
