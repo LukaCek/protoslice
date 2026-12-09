@@ -8,8 +8,9 @@ This additive change does not switch either route to the v2 engine.
 | `/v0.1.3/` | `metadata.used_g` | `metadata.used_cm3` | `metadata.total_time` in minutes |
 
 `used_g` is a positive number in grams from OrcaSlicer's output. An explicit
-total is preferred; otherwise the individual filament masses are summed. The
-field is omitted if mass is missing or invalid. Existing fields remain valid.
+total is preferred. If Orca omits that line, a single filament mass is accepted.
+The field is omitted if neither provides a valid positive scalar; lists of
+per-filament masses are not summed. Existing fields remain valid.
 
 For price calculation, treat a missing/nonpositive `used_g` as an unavailable
 quote, not 0 g. Do not copy `used_cm3` into a grams field. Invalidate old quote

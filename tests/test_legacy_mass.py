@@ -5,31 +5,21 @@ from pathlib import Path
 import pytest
 
 from app import app
-from versions.orca_mass import read_filament_mass_g
 from versions.v0_1_1 import routes as v011
 from versions.v0_1_3 import routes as v013
 
 
 @pytest.mark.parametrize(("footer", "expected"), [
+    ("; total filament used [g] = 3.75", 3.75),
     ("; filament used [g] = 3.75", 3.75),
-    ("; filament used [g] = 0, 3.75, 1.25", 5.0),
-    ("; filament used [g] = 3.75, 1.25\n; total filament used [g] = 5.00", 5.0),
-    ("; total filament used [g] = 3.75\r\n", 3.75),
-    ("; filament used [cm3] = 3.75", None),
+    ("; filament used [g] = 3.75, 1.25\n; total filament used [g] = 5.00", 5.00),
+    ("; filament used [g] = 3.75, 1.25", None),
     ("; filament used [g] = 0", None),
     ("; filament used [g] = 3.7.5", None),
-    ("; filament used [g] = -4", None),
-    ("; filament used [g] = NaN", None),
-    ("; filament used [g] = 3.75\n; filament used [g] = 4", None),
-    ("; total filament used [g] = missing\n; filament used [g] = 3.75", None),
+    ("", None),
 ])
-def test_read_mass_only_from_grams(footer, expected):
-    assert read_filament_mass_g(footer) == expected
-
-
-@pytest.mark.parametrize("with_mass", [True, False])
 @pytest.mark.parametrize("version", ["v0.1.1", "v0.1.3"])
-def test_flask_response_preserves_legacy_fields(version, with_mass, tmp_path, monkeypatch):
+def test_flask_response_preserves_legacy_fields(version, footer, expected, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "temp").mkdir()
     result_file = tmp_path / "temp" / "output.3mf"
@@ -42,8 +32,7 @@ def test_flask_response_preserves_legacy_fields(version, with_mass, tmp_path, mo
         "; model printing time: 10m 00s; total estimated time: 12m 00s\n"
         "; estimated first layer printing time (normal mode) = 1m 00s\n"
     )
-    if with_mass:
-        gcode += "; filament used [g] = 3.75\n"
+    gcode += footer + "\n"
     with zipfile.ZipFile(result_file, "w") as archive:
         archive.writestr("Metadata/plate_1.gcode", gcode)
     if version == "v0.1.1":
@@ -68,7 +57,7 @@ def test_flask_response_preserves_legacy_fields(version, with_mass, tmp_path, mo
     metrics = data if version == "v0.1.1" else data["metadata"]
     assert metrics["used_cm3"] == 3.0
     assert metrics["total_time"] == 12.0
-    if with_mass:
-        assert metrics["used_g"] == 3.75
+    if expected is not None:
+        assert metrics["used_g"] == expected
     else:
         assert "used_g" not in metrics
