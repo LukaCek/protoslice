@@ -369,6 +369,11 @@ def get_data_from_orcaslicer_output(output_3mf_path: str) -> dict:
 
     used_mm = search_float(r"filament used \[mm\] = ([0-9.]+)", 0.0)
     used_cm3 = search_float(r"filament used \[cm3\] = ([0-9.]+)", 0.0)
+    mass_pattern = r"^[ \t]*;[ \t]*{}filament used \[g\][ \t]*=[ \t]*([0-9]+(?:\.[0-9]+)?)[ \t]*\r?$"
+    mass = re.search(mass_pattern.format("total "), gcode, re.MULTILINE)
+    if not mass:
+        mass = re.search(mass_pattern.format(""), gcode, re.MULTILINE)
+    used_g = float(mass.group(1)) if mass else 0.0
     max_z = search_float(r"max_z_height:\s+([0-9.]+)", 0.0)
     filament_type = search_str(r"filament_type = (\w+)")
     default_print_profile = search_str(r"default_print_profile = (.+)")
@@ -381,7 +386,7 @@ def get_data_from_orcaslicer_output(output_3mf_path: str) -> dict:
     total_time = time_to_minutes(total_time_raw) if total_time_raw else None
     first_layer_time = time_to_minutes(first_layer_raw) if first_layer_raw else None
 
-    return {
+    metadata = {
         "used_mm": used_mm,
         "used_cm3": used_cm3,
         "max_z": max_z,
@@ -391,6 +396,10 @@ def get_data_from_orcaslicer_output(output_3mf_path: str) -> dict:
         "total_time": total_time,
         "first_layer_time": first_layer_time
     }
+
+    if 0 < used_g < float("inf"):
+        metadata["used_g"] = used_g
+    return metadata
 
 
 def time_to_minutes(time_str):

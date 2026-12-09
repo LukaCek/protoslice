@@ -1,0 +1,37 @@
+name: Legacy slicing mass contract
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-mass-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests/test_legacy_mass.py
+
+  real-orca-mass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -t protoslice-legacy-mass-ci .
+      - uses: actions/checkout@v4
+        with:
+          ref: fb327189dcede595acaa60ff6808901d359a32fd
+          path: _v2-smoke
+          persist-credentials: false
+      - name: Check legacy parser against real Orca output
+        run: |
+          docker run --rm --network none --cpus=2 --memory=3g --pids-limit=256 \
+            -v "$GITHUB_WORKSPACE/_v2-smoke:/v2:ro" -e PYTHONPATH=/app:/v2 \
+            --entrypoint python3 protoslice-legacy-mass-ci tests/check_legacy_mass_real.py
