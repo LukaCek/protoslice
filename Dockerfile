@@ -31,7 +31,8 @@ RUN curl -L https://github.com/SoftFever/OrcaSlicer/releases/download/v2.3.0/Orc
     && ln -s /app/squashfs-root/AppRun /usr/local/bin/orcaslicer
 
 # Namestitev Flask prek pip
-RUN pip3 install Flask requests
+COPY requirements.txt .
+RUN pip3 install -r requirements.txt
 
 # Kopiranje aplikacije in drugih datotek ter ustvarjanje začasne mape
 RUN mkdir temp && mkdir -p /root/.config/OrcaSlicer

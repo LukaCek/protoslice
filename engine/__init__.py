@@ -1,6 +1,6 @@
 """Reusable, transport-independent OrcaSlicer engine for ProtoSlice v2.
 
-Not wired to Flask or production in this milestone.
+The HTTP adapter lives separately in versions/v2.
 """
 from .models import SliceRequest, SliceSettings, SliceResult, SliceMetrics, SlicingError
 from .profiles import ProfileCatalog, ResolvedProfiles

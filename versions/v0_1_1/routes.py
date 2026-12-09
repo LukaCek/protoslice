@@ -103,6 +103,11 @@ def get_data_from_orcaslicer_output() -> dict:
             # extract material data
             used_mm = re.search(r"filament used \[mm\] = ([0-9.]+)", gcode).group(1)
             used_cm3 = re.search(r"filament used \[cm3\] = ([0-9.]+)", gcode).group(1)        
+            mass_pattern = r"^[ \t]*;[ \t]*{}filament used \[g\][ \t]*=[ \t]*([0-9]+(?:\.[0-9]+)?)[ \t]*\r?$"
+            mass = re.search(mass_pattern.format("total "), gcode, re.MULTILINE)
+            if not mass:
+                mass = re.search(mass_pattern.format(""), gcode, re.MULTILINE)
+            used_g = float(mass.group(1)) if mass else 0.0
             max_z = re.search(r"max_z_height:\s+([0-9.]+)", gcode).group(1)
             type = re.search(r"filament_type = (\w+)", gcode).group(1)
             default_print_profile = re.search(r"default_print_profile = (.+)", gcode).group(1)
@@ -127,6 +132,8 @@ def get_data_from_orcaslicer_output() -> dict:
                 "total_time": total_time,
                 "first_layer_time": first_layer_time
             }
+            if 0 < used_g < float("inf"):
+                return_data["used_g"] = used_g
             return return_data
 def time_to_minutes(time_str):
     hours = re.search(r"([0-9]+)h", time_str)
