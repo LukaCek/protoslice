@@ -6,6 +6,10 @@ on:
       - 'tests/integration/**'
       - 'tests/fixtures/**'
       - 'Dockerfile'
+      - '.dockerignore'
+      - 'requirements.txt'
+      - 'versions/v2/**'
+      - 'app.py'
       - '.github/workflows/v2-orca-smoke.yml'
   workflow_dispatch:
 
