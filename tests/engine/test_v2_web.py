@@ -12,7 +12,7 @@ def test_home_opens_v2_form_and_legacy_form_still_loads():
         assert response.request.path == "/v2/"
         assert "ProtoSlice V2" in response.text
         assert 'name="stlFile"' in response.text
-        assert 'action="/v2/slice"' in response.text
+        assert 'action="/v2/"' in response.text
         assert 'id="response-body"' in response.text
         assert all(f'value="{quality}"' in response.text for quality in PROCESSES)
         assert 'value="standard_020" selected' in response.text

@@ -15,10 +15,12 @@
 <body>
   <main>
     <h1>ProtoSlice V2</h1>
-    <p><code>POST /v2/slice</code> · <code>multipart/form-data</code></p>
-    <form method="post" action="{{ url_for('protoslice_v2.slice_stl') }}" enctype="multipart/form-data" id="slice-form">
+    <p><code>POST /v2/</code> · <code>multipart/form-data</code></p>
+    <form method="post" action="{{ url_for('protoslice_v2.home') }}" enctype="multipart/form-data" id="slice-form">
       <label for="stl">stlFile (STL, največ 16 MiB)</label>
-      <input id="stl" name="stlFile" type="file" accept=".stl" required>
+      <input id="stl" name="stlFile" type="file" accept=".stl">
+      <label for="gcs-link">gcsLink (namesto datoteke)</label>
+      <input id="gcs-link" name="gcsLink" type="url" autocomplete="off" placeholder="Podpisana povezava do Prototiskove shrambe">
       <label for="quality">quality</label>
       <select id="quality" name="quality">
         {% for id, filename in profiles.items() %}
@@ -36,7 +38,7 @@
     <button id="copy-response" type="button" disabled>Kopiraj odgovor</button>
 
     <h2>Primer za terminal</h2>
-    <p>Zamenjaj <code>model.stl</code> s potjo do svoje datoteke.</p>
+    <p>Vstavi svojo datoteko ali podpisano GCS povezavo. Povezave tukaj ne izpisujem.</p>
     <pre id="curl-example"></pre>
     <p><a href="/v0.1.3/">Stari obrazec v0.1.3</a></p>
   </main>
@@ -52,11 +54,13 @@
     function updateCurl() {
       const quality = document.getElementById('quality').value;
       const material = document.getElementById('material').value;
+      const useLink = Boolean(document.getElementById('gcs-link').value);
+      const option = useLink ? '--data-urlencode' : '-F';
       curl.textContent = [
         'curl --include',
-        '  -F "stlFile=@./model.stl"',
-        '  -F "quality=' + quality + '"',
-        '  -F "material=' + material + '"',
+        useLink ? '  --data-urlencode "gcsLink=PODPISANA_GCS_POVEZAVA"' : '  -F "stlFile=@./model.stl"',
+        '  ' + option + ' "quality=' + quality + '"',
+        '  ' + option + ' "material=' + material + '"',
         '  "' + form.action + '"'
       ].join(' ' + String.fromCharCode(92) + '\n');
     }
