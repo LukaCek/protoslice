@@ -31,7 +31,7 @@ def test_v2_slices_real_petg_cube_at_008(monkeypatch):
 
     monkeypatch.setattr(routes, "SlicingEngine", InspectingEngine)
     with app.test_client() as client:
-        response = client.post("/v2/slice", data={
+        response = client.post("/v2/", data={
             "stlFile": (io.BytesIO(CUBE.read_bytes()), "cube.stl"),
             "quality": "extra_fine_008",
             "material": "bambu_petg_basic",
@@ -46,11 +46,51 @@ def test_v2_slices_real_petg_cube_at_008(monkeypatch):
 def test_v2_console_posts_to_real_slicing_endpoint():
     with app.test_client() as client:
         form = client.get("/v2/")
-        assert 'action="/v2/slice"' in form.text
-        response = client.post("/v2/slice", data={
+        assert 'action="/v2/"' in form.text
+        response = client.post("/v2/", data={
             "stlFile": (io.BytesIO(CUBE.read_bytes()), "cube.stl"),
             "quality": "extra_fine_008",
         })
     assert response.status_code == 200
     assert response.json["metrics"]["used_g"] == pytest.approx(3.7)
     assert response.json["metrics"]["total_time_min"] == pytest.approx(58.0833)
+
+
+def test_v2_slices_gcs_body_with_real_orca(monkeypatch):
+    from versions.v2 import storage
+
+    class TestStorageResponse:
+        status_code = 200
+        headers = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def iter_content(self, chunk_size):
+            with CUBE.open("rb") as model:
+                while chunk := model.read(chunk_size):
+                    yield chunk
+
+    link = (
+        "https://storage.googleapis.com/prototisk-bucket/user_files/cube.stl?"
+        "X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=test"
+        "&X-Goog-Date=20261209T170000Z&X-Goog-Expires=300"
+        "&X-Goog-SignedHeaders=host&X-Goog-Signature=fake"
+    )
+
+    def gcs_response(url, **options):
+        assert url == link and options["allow_redirects"] is False
+        return TestStorageResponse()
+
+    monkeypatch.setattr(storage.requests, "get", gcs_response)
+    response = app.test_client().post("/v2/", data={
+        "gcsLink": link,
+        "quality": "extra_fine_008",
+        "material": "bambu_petg_basic",
+    })
+    assert response.status_code == 200, response.json
+    assert response.json["metrics"]["used_g"] == pytest.approx(3.7)
+    assert response.json["metrics"]["mass_source"] == "orca_gcode"

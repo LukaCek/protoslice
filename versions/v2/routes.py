@@ -8,6 +8,7 @@ from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 
 from engine import SliceRequest, SlicingEngine, SlicingError
 from engine.profiles import FILAMENTS, PROCESSES
+from .storage import StorageError, download_gcs_stl, write_bounded
 
 app = Blueprint("protoslice_v2", __name__)
 MAX_STL_BYTES = 16 * 1024 * 1024
@@ -19,22 +20,27 @@ def error(code, message, status):
 
 @app.post("/slice")
 def slice_stl():
-    # Bound the entire request as well as the actual file; never follow a URL.
+    # Bound the entire request as well as the actual model.
     request.max_content_length = MAX_STL_BYTES + 128 * 1024
     request.max_form_memory_size = 128 * 1024
     request.max_form_parts = 8
     try:
-        if request.mimetype != "multipart/form-data":
-            return error("invalid_request", "Expected multipart/form-data", 400)
+        if request.mimetype not in {"multipart/form-data", "application/x-www-form-urlencoded"}:
+            return error("invalid_request", "Expected multipart or URL-encoded form data", 400)
         form = request.form
         files = request.files
-        if set(form) - {"quality", "material"} or set(files) - {"stlFile"}:
-            return error("invalid_request", "Use stlFile, quality and material only", 400)
+        if set(form) - {"quality", "material", "gcsLink"} or set(files) - {"stlFile"}:
+            return error("invalid_request", "Use stlFile or gcsLink, plus quality and material", 400)
         if any(len(form.getlist(key)) != 1 for key in form) or len(files.getlist("stlFile")) > 1:
             return error("invalid_request", "Fields must not be repeated", 400)
         upload = files.get("stlFile")
-        if not upload or not upload.filename.lower().endswith(".stl"):
-            return error("invalid_input", "Upload one STL file as stlFile", 400)
+        link = form.get("gcsLink", "")
+        if upload and link:
+            return error("invalid_input", "Send one STL file or one gcsLink, not both", 400)
+        if upload and not upload.filename.lower().endswith(".stl"):
+            return error("invalid_input", "stlFile must be an STL file", 400)
+        if not upload and not link:
+            return error("invalid_input", "Provide stlFile or gcsLink", 400)
         quality = form.get("quality", "standard_020")
         material = form.get("material", "bambu_petg_basic")
         if quality not in PROCESSES or material not in FILAMENTS:
@@ -43,15 +49,10 @@ def slice_stl():
         with TemporaryDirectory(prefix="protoslice-upload-") as directory:
             workspace = Path(directory)
             model = workspace / "model.stl"
-            size = 0
-            with model.open("wb") as target:
-                while chunk := upload.stream.read(64 * 1024):
-                    size += len(chunk)
-                    if size > MAX_STL_BYTES:
-                        return error("input_too_large", "STL exceeds 16 MiB", 413)
-                    target.write(chunk)
-            if not size:
-                return error("invalid_input", "STL is empty", 400)
+            if link:
+                download_gcs_stl(link, model, MAX_STL_BYTES)
+            else:
+                write_bounded(iter(lambda: upload.stream.read(64 * 1024), b""), model, MAX_STL_BYTES)
             result = SlicingEngine(work_root=workspace).slice(
                 SliceRequest(source=model, process_id=quality, filament_id=material)
             )
@@ -65,6 +66,8 @@ def slice_stl():
         return error("input_too_large", "Upload exceeds the request limit", 413)
     except BadRequest:
         return error("invalid_request", "Malformed multipart request", 400)
+    except StorageError as exc:
+        return error(exc.code, str(exc), exc.status)
     except SlicingError as exc:
         if exc.code in {"invalid_input", "unknown_profile", "invalid_settings"}:
             return error(exc.code, str(exc), 400)
@@ -74,7 +77,7 @@ def slice_stl():
         return error("slicing_failed", "Could not slice this STL", 422)
 
 
-@app.route("/", methods=["GET", "POST"])
+@app.route("/", methods=["GET", "POST"], strict_slashes=False)
 def home():
     if request.method == "POST":
         return slice_stl()
